@@ -42,8 +42,31 @@ const upload = multer({
   }
 });
 
+app.get('/', async (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  let html = `<html><head><meta charset="utf-8"><title>QR-коды</title>
+    <style>body{font-family:sans-serif;text-align:center;padding:20px;background:#f4f6f9;}
+    .room{display:inline-block;margin:16px;padding:20px;background:#fff;border:1px solid #ddd;
+    border-radius:14px;vertical-align:top;box-shadow:0 2px 10px rgba(0,0,0,0.06);}
+    img{max-width:220px;} a{color:#667eea;font-weight:600;}</style></head>
+    <body><h1>📸 QR-коды для загрузки фото</h1>
+    <p style="color:#777">Наведите камеру телефона на нужный код</p>`;
+  for (const room of ROOMS) {
+    const url = `${baseUrl}/room/${room}`;
+    const qr = await QRCode.toDataURL(url, { width: 220 });
+    html += `<div class="room"><h3>Комната ${room}</h3>
+      <img src="${qr}"><br>
+      <small><a href="/room/${room}">${url}</a></small>
+      <br><button onclick="window.open('/qr/${room}')">🖨️ Печать</button>
+      </div>`;
+  }
+  html += `<hr><p><a href="/admin?pwd=${ADMIN_PASSWORD}">🖥️ Открыть админ-панель</a></p></body></html>`;
+  res.send(html);
+});
+
 app.use(express.static('public'));
 app.use('/uploads', express.static('uploads'));
+
 
 // 📱 Страница загрузки
 app.get('/room/:room', (req, res) => {
@@ -127,24 +150,6 @@ app.get('/qr/:room', async (req, res) => {
     <p>${url}</p>
     <button onclick="window.print()">🖨️ Распечатать</button>
   </body></html>`);
-});
-
-// 🏠 Главная — все QR-коды
-app.get('/', async (req, res) => {
-  const baseUrl = req.query.host || `${req.protocol}://${req.get('host')}`;
-  let html = `<html><head><meta charset="utf-8"><title>QR-коды</title>
-    <style>body{font-family:sans-serif;text-align:center;padding:20px;}
-    .room{display:inline-block;margin:20px;padding:20px;border:1px solid #ddd;border-radius:12px;vertical-align:top;}
-    img{max-width:250px;}</style></head>
-    <body><h1>📸 QR-коды для загрузки фото</h1>`;
-  for (const room of ROOMS) {
-    const url = `${baseUrl}/room/${room}`;
-    const qr = await QRCode.toDataURL(url, { width: 250 });
-    html += `<div class="room"><h3>Комната ${room}</h3>
-      <img src="${qr}"><br><small>${url}</small></div>`;
-  }
-  html += `<hr><p><a href="/admin?pwd=${ADMIN_PASSWORD}">🖥️ Открыть админ-панель</a></p></body></html>`;
-  res.send(html);
 });
 
 app.listen(PORT, () => {
