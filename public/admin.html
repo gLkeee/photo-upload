@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#764ba2">
+<title>Админ-панель</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f4f6f9; color: #333;
+    min-height: 100vh; min-height: -webkit-fill-available;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white; padding: 14px 16px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  .header h1 { font-size: 18px; margin-bottom: 10px; }
+  .pwd-row { display: flex; gap: 8px; }
+  .pwd-input {
+    flex: 1; padding: 10px 14px; border: none; border-radius: 10px;
+    font-size: 15px; background: rgba(255,255,255,0.95);
+  }
+  .btn-load {
+    background: white; color: #667eea; border: none;
+    padding: 10px 16px; border-radius: 10px;
+    font-weight: 700; cursor: pointer; font-size: 14px;
+  }
+  .tabs {
+    display: flex; overflow-x: auto; background: white;
+    border-bottom: 1px solid #eee;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 14px 18px; font-size: 14px;
+    font-weight: 600; color: #888; border: none; background: none;
+    cursor: pointer; border-bottom: 3px solid transparent;
+  }
+  .tab.active { color: #667eea; border-bottom-color: #667eea; }
+  .tab .badge {
+    background: #667eea; color: white; font-size: 11px;
+    padding: 1px 7px; border-radius: 10px; margin-left: 5px;
+  }
+  .content { padding: 16px; padding-bottom: 100px; }
+  .room-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .room-title { font-size: 16px; font-weight: 700; color: #333; }
+  .btn-download-all {
+    background: #667eea; color: white; border: none;
+    padding: 8px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .file-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 600px) { .file-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 900px) { .file-grid { grid-template-columns: repeat(4, 1fr); } }
+  .file-card {
+    background: white; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); transition: transform 0.2s;
+  }
+  .file-card:active { transform: scale(0.97); }
+  .file-preview {
+    aspect-ratio: 1; background: #eef0ff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px; overflow: hidden; cursor: pointer;
+  }
+  .file-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .file-info { padding: 8px 10px; }
+  .file-name {
+    font-size: 12px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 2px;
+  }
+  .file-meta { font-size: 11px; color: #888; }
+  .file-actions { display: flex; border-top: 1px solid #f0f0f0; }
+  .file-actions a, .file-actions button {
+    flex: 1; text-align: center; padding: 10px;
+    text-decoration: none; color: #555; font-size: 13px;
+    border: none; background: transparent; cursor: pointer; font-weight: 500;
+  }
+  .file-actions a:active { background: #eef0ff; color: #667eea; }
+  .file-actions button:active { background: #ffebee; color: #e74c3c; }
+  .empty-msg { text-align: center; padding: 60px 20px; color: #999; font-size: 15px; }
+  .empty-msg .icon { font-size: 50px; margin-bottom: 10px; }
+  .loading { text-align: center; padding: 40px; font-size: 16px; color: #667eea; }
+  .modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.95); z-index: 1000;
+    align-items: center; justify-content: center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .modal.active { display: flex; }
+  .modal img, .modal video { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .modal-close {
+    position: absolute; top: 20px; right: 20px;
+    background: rgba(255,255,255,0.2); color: white;
+    border: none; width: 44px; height: 44px; border-radius: 50%;
+    font-size: 24px; cursor: pointer; backdrop-filter: blur(10px);
+  }
+  .fab {
+    position: fixed; bottom: 24px; right: 20px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white; border: none; font-size: 24px;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.5);
+    cursor: pointer; z-index: 50; display: none;
+  }
+  .fab.active { display: block; }
+  .fab:active { transform: scale(0.9); }
+  .fab.spinning { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🖥️ Панель управления</h1>
+  <div class="pwd-row">
+    <input type="password" id="pwd" class="pwd-input" placeholder="Пароль админа">
+    <button class="btn-load" onclick="loadFiles()">🔄</button>
+  </div>
+</div>
+
+<div class="tabs" id="tabs" style="display:none;"></div>
+
+<div class="content" id="content">
+  <div class="loading">Введите пароль и нажмите 🔄</div>
+</div>
+
+<button class="fab" id="fab" onclick="loadFiles()">🔄</button>
+
+<div class="modal" id="modal" onclick="closeModal(event)">
+  <button class="modal-close" onclick="closeModal()">✕</button>
+  <div id="modalContent"></div>
+</div>
+
+<script>
+  let currentData = {};
+  let currentRoom = null;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.has('pwd')) {
+    document.getElementById('pwd').value = urlParams.get('pwd');
+    loadFiles();
+  }
+
+  async function loadFiles() {
+    const pwd = document.getElementById('pwd').value;
+    if (!pwd) return alert('Введите пароль!');
+    const content = document.getElementById('content');
+    const fab = document.getElementById('fab');
+    fab.classList.add('spinning');
+    content.innerHTML = '<div class="loading">⏳ Загрузка...</div>';
+
+    try {
+      const res = await fetch(`/api/files?pwd=${encodeURIComponent(pwd)}`);
+      if (res.status === 403) throw new Error('Неверный пароль!');
+      currentData = await res.json();
+      fab.classList.remove('spinning');
+      renderTabs();
+      if (!currentRoom || !currentData[`room${currentRoom}`]) {
+        currentRoom = Object.keys(currentData)[0]?.replace('room', '') || null;
+      }
+      renderRoom(currentRoom);
+      fab.classList.add('active');
+    } catch (err) {
+      content.innerHTML = `<div class="loading" style="color:#e74c3c">❌ ${err.message}</div>`;
+      fab.classList.remove('spinning');
+    }
+  }
+
+  function renderTabs() {
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = Object.entries(currentData).map(([room, files]) => {
+      const num = room.replace('room', '');
+      return `<button class="tab ${num === currentRoom ? 'active' : ''}" onclick="switchRoom('${num}')">
+        Комната ${num}<span class="badge">${files.length}</span>
+      </button>`;
+    }).join('');
+    tabs.style.display = 'flex';
+  }
+
+  function switchRoom(num) {
+    currentRoom = num;
+    renderTabs();
+    renderRoom(num);
+  }
+  window.switchRoom = switchRoom;
+
+  function renderRoom(num) {
+    const content = document.getElementById('content');
+    const files = currentData[`room${num}`] || [];
+    let html = `<div class="room-header">
+      <div class="room-title">📁 Комната ${num} · ${files.length} файл(ов)</div>
+      ${files.length > 0 ? `<button class="btn-download-all" onclick="downloadAll(${num})">⬇️ Все</button>` : ''}
+    </div>`;
+    if (files.length === 0) {
+      html += `<div class="empty-msg"><div class="icon">📭</div>Пока нет загруженных файлов</div>`;
+    } else {
+      html += `<div class="file-grid">`;
+      [...files].reverse().forEach(file => {
+        const isVideo = file.isVideo;
+        const preview = isVideo
+          ? `<div class="file-preview" onclick="openModal('${file.url}', true)">🎬</div>`
+          : `<div class="file-preview" onclick="openModal('${file.url}', false)"><img src="${file.url}" loading="lazy" alt=""></div>`;
+        html += `
+          <div class="file-card">
+            ${preview}
+            <div class="file-info">
+              <div class="file-name" title="${file.name}">${file.name}</div>
+              <div class="file-meta">${file.size} · ${file.date.split(',')[0]}</div>
+            </div>
+            <div class="file-actions">
+              <a href="${file.url}" target="_blank" download>⬇️</a>
+              <button onclick="deleteFile('${file.url}', '${file.name}')">🗑️</button>
+            </div>
+          </div>`;
+      });
+      html += `</div>`;
+    }
+    content.innerHTML = html;
+  }
+
+  function openModal(url, isVideo) {
+    const modal = document.getElementById('modal');
+    const content = document.getElementById('modalContent');
+    content.innerHTML = isVideo
+      ? `<video src="${url}" controls autoplay playsinline></video>`
+      : `<img src="${url}" alt="">`;
+    modal.classList.add('active');
+  }
+  window.openModal = openModal;
+
+  function closeModal(e) {
+    if (e && e.target.id !== 'modal' && !e.target.classList.contains('modal-close')) return;
+    document.getElementById('modal').classList.remove('active');
+    document.getElementById('modalContent').innerHTML = '';
+  }
+  window.closeModal = closeModal;
+
+  async function deleteFile(urlPath, fileName) {
+    if (!confirm(`Удалить "${fileName}"?`)) return;
+    const pwd = document.getElementById('pwd').value;
+    try {
+      const res = await fetch(`/api/file?pwd=${encodeURIComponent(pwd)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: urlPath.replace(/^\//, '') })
+      });
+      const data = await res.json();
+      if (data.success) loadFiles();
+      else alert('Ошибка: ' + data.error);
+    } catch (err) { alert('Ошибка сети'); }
+  }
+  window.deleteFile = deleteFile;
+
+  async function downloadAll(roomNum) {
+    const files = currentData[`room${roomNum}`] || [];
+    if (files.length === 0) return;
+    files.forEach((f, i) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = f.url;
+        a.download = f.name;
+        a.click();
+      }, i * 300);
+    });
+  }
+  window.downloadAll = downloadAll;
+</script>
+</body>
+</html>

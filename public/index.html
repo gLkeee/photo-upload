@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#667eea">
+<title>Загрузить фото</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh; min-height: -webkit-fill-available;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .card {
+    background: white; border-radius: 24px; padding: 28px 22px;
+    max-width: 440px; width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3); text-align: center;
+  }
+  h1 { color: #333; margin-bottom: 6px; font-size: 22px; font-weight: 700; }
+  .subtitle { color: #777; margin-bottom: 22px; font-size: 14px; }
+  .room-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white; padding: 3px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 600; margin-left: 6px;
+  }
+  .btn-primary, .btn-camera {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 16px; border-radius: 14px;
+    font-size: 16px; font-weight: 600; border: none; cursor: pointer;
+    margin-bottom: 10px; transition: transform 0.15s; min-height: 52px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #667eea, #764ba2); color: white;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+  }
+  .btn-camera { background: white; color: #667eea; border: 2px solid #667eea; }
+  .btn-primary:active, .btn-camera:active { transform: scale(0.97); }
+  .btn-primary:disabled, .btn-camera:disabled { opacity: 0.5; }
+  .btn-primary .icon, .btn-camera .icon { font-size: 22px; }
+  input[type="file"] { display: none; }
+  .file-list { margin-top: 20px; text-align: left; max-height: 220px; overflow-y: auto; }
+  .file-item {
+    background: #f5f6fa; padding: 10px 12px; border-radius: 10px;
+    margin-bottom: 8px; font-size: 13px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .file-item .thumb {
+    width: 44px; height: 44px; border-radius: 8px; background: #e0e3eb;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; overflow: hidden; flex-shrink: 0;
+  }
+  .file-item .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .file-item .info { flex: 1; min-width: 0; }
+  .file-item .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-item .size { color: #888; font-size: 12px; }
+  .file-item .remove {
+    background: none; border: none; color: #e74c3c;
+    font-size: 20px; padding: 4px 8px; cursor: pointer;
+  }
+  .progress-bar {
+    width: 100%; height: 6px; background: #eee;
+    border-radius: 3px; overflow: hidden; margin-top: 15px; display: none;
+  }
+  .progress-bar.active { display: block; }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #667eea, #764ba2);
+    width: 0%; transition: width 0.3s;
+  }
+  .status { margin-top: 15px; font-size: 14px; min-height: 20px; font-weight: 500; }
+  .status.success { color: #27ae60; }
+  .status.error { color: #e74c3c; }
+  .success-animation { font-size: 60px; animation: pop 0.5s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(0); opacity: 0; }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>📸 Загрузите фото или видео</h1>
+    <p class="subtitle">Комната <span class="room-badge" id="roomNum"></span></p>
+
+    <button class="btn-primary" id="btnGallery">
+      <span class="icon">🖼️</span><span>Выбрать из галереи</span>
+    </button>
+    <button class="btn-camera" id="btnCamera">
+      <span class="icon">📷</span><span>Сделать фото/видео</span>
+    </button>
+
+    <input type="file" id="fileInputGallery" accept="image/*,video/*" multiple>
+    <input type="file" id="fileInputCamera" accept="image/*,video/*" capture="environment">
+
+    <div class="file-list" id="fileList"></div>
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="status" id="status"></div>
+  </div>
+
+<script>
+  const room = window.location.pathname.split('/').pop();
+  document.getElementById('roomNum').textContent = room;
+
+  const btnGallery = document.getElementById('btnGallery');
+  const btnCamera = document.getElementById('btnCamera');
+  const fileInputGallery = document.getElementById('fileInputGallery');
+  const fileInputCamera = document.getElementById('fileInputCamera');
+  const fileList = document.getElementById('fileList');
+  const status = document.getElementById('status');
+  const progressBar = document.getElementById('progressBar');
+  const progressFill = document.getElementById('progressFill');
+  let selectedFiles = [];
+
+  btnGallery.addEventListener('click', () => fileInputGallery.click());
+  btnCamera.addEventListener('click', () => fileInputCamera.click());
+
+  fileInputGallery.addEventListener('change', e => {
+    handleFiles(e.target.files);
+    if (selectedFiles.length) uploadFiles();
+  });
+  fileInputCamera.addEventListener('change', e => {
+    handleFiles(e.target.files);
+    if (selectedFiles.length) uploadFiles();
+  });
+
+  function handleFiles(files) {
+    selectedFiles = [...selectedFiles, ...Array.from(files)];
+    renderFiles();
+  }
+
+  function removeFile(index) {
+    selectedFiles.splice(index, 1);
+    renderFiles();
+  }
+  window.removeFile = removeFile;
+
+  function renderFiles() {
+    fileList.innerHTML = selectedFiles.map((f, i) => {
+      const isVideo = f.type.startsWith('video');
+      const thumb = isVideo ? '🎬' : `<img src="${URL.createObjectURL(f)}" alt="">`;
+      return `
+        <div class="file-item">
+          <div class="thumb">${thumb}</div>
+          <div class="info">
+            <div class="name">${f.name}</div>
+            <div class="size">${(f.size/1024/1024).toFixed(1)} МБ</div>
+          </div>
+          <button class="remove" onclick="removeFile(${i})">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  async function uploadFiles() {
+    if (selectedFiles.length === 0) return;
+    status.className = 'status';
+    status.textContent = '⏳ Загружаем...';
+    progressBar.classList.add('active');
+    progressFill.style.width = '0%';
+    btnGallery.disabled = true;
+    btnCamera.disabled = true;
+
+    const formData = new FormData();
+    selectedFiles.forEach(f => formData.append('files', f));
+
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/upload/${room}`);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const percent = (e.loaded / e.total) * 100;
+          progressFill.style.width = percent + '%';
+          status.textContent = `⏳ Загружаем... ${Math.round(percent)}%`;
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          const data = JSON.parse(xhr.responseText);
+          status.className = 'status success';
+          status.innerHTML = `<div class="success-animation">✅</div>Загружено файлов: ${data.count}. Спасибо!`;
+          selectedFiles = [];
+          fileList.innerHTML = '';
+          fileInputGallery.value = '';
+          fileInputCamera.value = '';
+          setTimeout(() => {
+            progressBar.classList.remove('active');
+            status.textContent = '';
+          }, 4000);
+        } else {
+          const err = JSON.parse(xhr.responseText);
+          throw new Error(err.error || 'Ошибка загрузки');
+        }
+        btnGallery.disabled = false;
+        btnCamera.disabled = false;
+      };
+      xhr.onerror = () => {
+        status.className = 'status error';
+        status.textContent = '❌ Ошибка сети. Попробуйте ещё раз.';
+        btnGallery.disabled = false;
+        btnCamera.disabled = false;
+        progressBar.classList.remove('active');
+      };
+      xhr.send(formData);
+    } catch (err) {
+      status.className = 'status error';
+      status.textContent = '❌ ' + err.message;
+      btnGallery.disabled = false;
+      btnCamera.disabled = false;
+      progressBar.classList.remove('active');
+    }
+  }
+</script>
+</body>
+</html>
