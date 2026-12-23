@@ -72,7 +72,7 @@ app.use('/uploads', express.static('uploads'));
 app.get('/room/:room', (req, res) => {
   const room = req.params.room;
   if (!ROOMS.includes(parseInt(room))) return res.status(404).send('Комната не найдена');
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'upload.html'));
 });
 
 // 📤 Загрузка файла
