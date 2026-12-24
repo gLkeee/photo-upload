@@ -18,6 +18,35 @@ ROOMS.forEach(room => {
 });
 
 // Настройка multer
+// Разрешённые расширения (добавлены документы)
+const ALLOWED_EXTENSIONS = [
+  // Изображения
+  'jpg', 'jpeg', 'png', 'gif', 'heic', 'heif', 'webp', 'bmp', 'svg',
+  // Видео
+  'mp4', 'mov', 'avi', 'webm', 'mkv', '3gp',
+  // Документы Office
+  'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx',
+  // Прочие документы
+  'pdf', 'txt', 'rtf', 'csv',
+  // Архивы
+  'zip', 'rar', '7z', 'tar', 'gz'
+];
+
+// Мим-типы (для дополнительной проверки)
+const ALLOWED_MIMES = [
+  'image/', 'video/', 'audio/',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain', 'text/csv',
+  'application/zip', 'application/x-rar-compressed', 'application/x-7z-compressed',
+  'application/octet-stream' // ⚠️ fallback: многие ОС отдают этот mime для pptx/docx
+];
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     const room = req.params.room;
@@ -32,13 +61,21 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 100 * 1024 * 1024 }, // до 100 МБ
+  limits: { fileSize: 200 * 1024 * 1024 }, // ⬆️ увеличили до 200 МБ (pptx с видео бывают большими)
   fileFilter: (req, file, cb) => {
-    const allowed = /jpeg|jpg|png|gif|heic|heif|mp4|mov|avi|webm/;
-    const extOk = allowed.test(path.extname(file.originalname).toLowerCase());
-    const mimeOk = /^(image|video)\//.test(file.mimetype);
-    if (extOk && mimeOk) cb(null, true);
-    else cb(new Error('Можно загружать только фото и видео'));
+    const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
+    const extOk = ALLOWED_EXTENSIONS.includes(ext);
+    const mimeOk = ALLOWED_MIMES.some(m => file.mimetype.startsWith(m) || file.mimetype === m);
+    
+    if (extOk && mimeOk) {
+      cb(null, true);
+    } else if (extOk) {
+      // Если расширение правильное, но mime неизвестен — всё равно пропускаем
+      // (iOS/Android иногда отдают странные mime для .pptx)
+      cb(null, true);
+    } else {
+      cb(new Error(`Формат .${ext} не поддерживается. Разрешены: ${ALLOWED_EXTENSIONS.join(', ')}`));
+    }
   }
 });
 
