@@ -99,7 +99,7 @@
       <span class="icon">📷</span><span>Сделать фото/видео</span>
     </button>
 
-    <input type="file" id="fileInputGallery" accept="image/*,video/*" multiple>
+    <input type="file" id="fileInputGallery" accept="image/*,video/*,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.pdf,.txt,.zip,.rar,.7z" multiple>
     <input type="file" id="fileInputCamera" accept="image/*,video/*" capture="environment">
 
     <div class="file-list" id="fileList"></div>
@@ -144,21 +144,46 @@
   }
   window.removeFile = removeFile;
 
-  function renderFiles() {
-    fileList.innerHTML = selectedFiles.map((f, i) => {
-      const isVideo = f.type.startsWith('video');
-      const thumb = isVideo ? '🎬' : `<img src="${URL.createObjectURL(f)}" alt="">`;
-      return `
-        <div class="file-item">
-          <div class="thumb">${thumb}</div>
-          <div class="info">
-            <div class="name">${f.name}</div>
-            <div class="size">${(f.size/1024/1024).toFixed(1)} МБ</div>
-          </div>
-          <button class="remove" onclick="removeFile(${i})">✕</button>
-        </div>`;
-    }).join('');
-  }
+function renderFiles() {
+  fileList.innerHTML = selectedFiles.map((f, i) => {
+    const mime = f.type;
+    const name = f.name.toLowerCase();
+    let thumb = '📄';
+    let typeLabel = 'Файл';
+    
+    if (mime.startsWith('image/')) {
+      thumb = `<img src="${URL.createObjectURL(f)}" alt="">`;
+      typeLabel = 'Фото';
+    } else if (mime.startsWith('video/')) {
+      thumb = '🎬';
+      typeLabel = 'Видео';
+    } else if (name.endsWith('.pdf')) {
+      thumb = '📕'; typeLabel = 'PDF';
+    } else if (name.endsWith('.ppt') || name.endsWith('.pptx')) {
+      thumb = '📊'; typeLabel = 'Презентация';
+    } else if (name.endsWith('.doc') || name.endsWith('.docx')) {
+      thumb = '📝'; typeLabel = 'Документ';
+    } else if (name.endsWith('.xls') || name.endsWith('.xlsx') || name.endsWith('.csv')) {
+      thumb = '📈'; typeLabel = 'Таблица';
+    } else if (name.endsWith('.txt') || name.endsWith('.rtf')) {
+      thumb = '📃'; typeLabel = 'Текст';
+    } else if (name.endsWith('.zip') || name.endsWith('.rar') || name.endsWith('.7z') || name.endsWith('.tar') || name.endsWith('.gz')) {
+      thumb = '🗜️'; typeLabel = 'Архив';
+    } else if (mime.startsWith('audio/')) {
+      thumb = '🎵'; typeLabel = 'Аудио';
+    }
+    
+    return `
+      <div class="file-item">
+        <div class="thumb">${thumb}</div>
+        <div class="info">
+          <div class="name">${f.name}</div>
+          <div class="size">${typeLabel} · ${(f.size/1024/1024).toFixed(1)} МБ</div>
+        </div>
+        <button class="remove" onclick="removeFile(${i})">✕</button>
+      </div>`;
+  }).join('');
+}
 
   async function uploadFiles() {
     if (selectedFiles.length === 0) return;
